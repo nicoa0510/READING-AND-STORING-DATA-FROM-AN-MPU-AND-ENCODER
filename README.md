@@ -37,8 +37,7 @@ pip install pyserial
 ```
 .
 ├── 2senales/                # Código de firmware ESP32
-│   ├── README2.md       # Instrucciones específicas del firmware
-│   │   
+│   ├── README2.md       # Instrucciones específicas del firmware  
 │   ├── src/
 │   │   └── main.cpp         # Código principal para el ESP32
 │   └── platformio.ini       # Configuración de PlatformIO
