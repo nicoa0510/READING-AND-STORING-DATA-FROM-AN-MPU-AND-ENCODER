@@ -44,8 +44,7 @@ pip install pyserial
 │
 ├── Entrega_finapy/          # Scripts Python
 │   ├── Leer_serial.py       # Script para capturar datos del ESP32
-│   └── datos/               # Carpeta con datos recolectados
-│       └── *.csv
+│   └── datos.csv            # Datos reaes recolectados
 │
 └── README.md                # Este archivo (instrucciones generales)
 ```
