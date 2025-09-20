@@ -1,0 +1,103 @@
+# ESP32 + Encoder + MPU6050 — Lectura y envío (CSV o Binario)
+
+Este proyecto lee **un encoder en cuadratura** y un **MPU6050** (acelerómetro/giroscopio con temperatura) en un **ESP32 (Arduino Core 2.x)** y envía los datos por el puerto serie en **CSV** o en **Binario**, seleccionable con **una sola variable**.
+
+---
+
+## 1) Requisitos
+
+* **ESP32 Arduino Core 2.x** (API clásica de timers):
+
+  * En PlatformIO (`platformio.ini`):
+
+    ```ini
+    platform = espressif32 @ ^6.1.0   ; (Core 2.x)
+    board = esp32dev
+    framework = arduino
+    ```
+* Librerías: `Adafruit_MPU6050`, `Adafruit Unified Sensor`.
+* Conexiones típicas (ESP32):
+
+  * **MPU6050**: SDA → GPIO21, SCL → GPIO22, 3V3, GND.
+  * **Encoder**: canal A → GPIO25, canal B → GPIO33, ambos con `INPUT_PULLUP` (o resistencias externas), GND común.
+
+---
+
+## 2) Selección de formato (1 variable)
+
+* Al inicio del archivo `main.cpp` hay una definición:
+
+  ```cpp
+  #define OUTPUT_MODE 0   // CSV
+  #define OUTPUT_MODE 1   // Binario
+  ```
+* Cambia ese valor y recompila.
+* Velocidad serie: **230400 baudios** (ajusta tu monitor/script).
+
+---
+
+## 3) Protocolo **BINARIO** (detalles)
+
+* **SYNC**: `0x55 0xAA` (2 bytes).
+* **Payload** (**40 bytes**, little‑endian):
+
+  1. `t_us` → `uint32` (4 B): tiempo actual `micros()`.
+  2. `ax, ay, az` → `float` (3×4 B): m/s².
+  3. `gx, gy, gz` → `float` (3×4 B): rad/s (según Adafruit; si tu unidad sale en °/s, conviértelo en firmware o Python).
+  4. `tempC` → `float` (4 B): temperatura del MPU (°C).
+  5. `rad_s` → `float` (4 B): velocidad angular del eje **por encoder** (rad/s).
+  6. `enc_d` → `int32` (4 B): delta de pulsos del encoder entre frames.
+* **Tamaño total**: 2 (sync) + 40 (payload) = **42 bytes por frame**.
+
+---
+
+## 4) Formato **CSV** (modo texto)
+
+* Cabecera: `t_us,ax,ay,az,gx,gy,gz,tempC,rad_s,enc_d`.
+* Útil para pruebas rápidas en Serial Monitor o para hacer logs sin Python.
+
+---
+
+## 5) Script Python (binario)
+
+* Constantes:
+
+  * `SYNC = b"\x55\xaa"`
+  * `FRAME_SIZE = 42`
+  * `UNPACK_FMT = '<I8fi'`  → `t_us, ax, ay, az, gx, gy, gz, tempC, rad_s, enc_d`
+  * Encabezados CSV: `['t_us','ax','ay','az','gx','gy','gz','tempC','rad_s','enc_d']`
+  * Puerto: **230400** baudios.
+
+---
+
+## 6) Cálculo de `rad_s` (encoder)
+
+* Fórmula: `rad_s = (enc_d / PULSOS_POR_VUELTA) * 2π / dt`.
+* `enc_d`: delta de pulsos entre frames.
+* `PULSOS_POR_VUELTA`: PPR efectivo (ej. 2352 en este proyecto).
+* `dt`: tiempo real entre frames (usado `micros()`).
+
+---
+
+## 7) Consejos y solución de problemas
+
+* **No compila** y aparece `timerAlarm not declared`: asegúrate de estar en Core 2.x (usa `timerAlarmWrite` + `timerAlarmEnable`).
+* **No hay datos en Python**: confirma baudios (230400), puerto correcto y que `OUTPUT_MODE` esté en **1 (binario)**.
+* **Basura en monitor**: si ves símbolos raros en modo binario, es normal; usa CSV (`OUTPUT_MODE 0`) para lectura humana.
+* **Unidades del giroscopio**: la librería de Adafruit suele entregar **rad/s**; si necesitas °/s, convierte en firmware o Python.
+
+---
+
+## 8) Extensiones típicas
+
+* Añadir **RPM** al payload: `rpm = rad_s * 60 / (2π)`.
+* Ajustar **frecuencia**: cambia `IMU_US` (ej. `5000` → 200 Hz).
+* Agregar filtro a `rad_s` (mediana o IIR) si el encoder es ruidoso a baja velocidad.
+* Incluir ADC más adelante: agrega campos y aumenta `FRAME_SIZE`/`UNPACK_FMT` en Python.
+
+---
+
+## 9) Créditos
+
+* Basado en ESP32 Arduino Core 2.x + librerías de Adafruit (MPU6050 + Unified Sensor).
+* Siente total libertad de copiar/modificar.
